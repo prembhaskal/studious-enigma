@@ -1,0 +1,18 @@
+title: How Envoy Works
+description: Reading Envoy's source code, one part at a time. Each post explains how Envoy does something and points at the code that does it.
+url: https://prembhaskal.github.io
+baseurl: /studious-enigma
+theme: minima
+markdown: kramdown
+permalink: /:year/:month/:day/:title/
+show_excerpts: true
+
+# Envoy version every code link points at. Keep in sync with ../ENVOY_VERSION.
+envoy:
+  tag: v1.40.2
+  commit: b2d89e0ae53916f28770771fbdd49c5c99c5c5a2
+
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - README.md
