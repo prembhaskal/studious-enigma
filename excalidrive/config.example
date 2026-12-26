@@ -1,0 +1,5 @@
+# Copy to ~/.config/excalidrive/config (kept out of the repo).
+#
+# Folder Excalidrive opens on startup. ~ is expanded; quotes are optional.
+# Without this, it uses the last folder you picked, else ~/Library/CloudStorage/GoogleDrive-*/My Drive.
+ROOT=~/Google Drive/My Drive/excalidraw

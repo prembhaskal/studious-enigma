@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Launch Excalidrive from the terminal.
+#   excalidrive                      open the app (ROOT from ~/.config/excalidrive/config,
+#                                    else last folder, else Google Drive's "My Drive")
+#   excalidrive <folder>             browse that folder
+#   excalidrive <file.excalidraw>    open a diagram (created empty if it doesn't exist yet)
+#   excalidrive --rebuild [...]      rebuild the app first
+set -euo pipefail
+
+SELF="$(readlink -f "$0")"
+HERE="$(cd "$(dirname "$SELF")/.." && pwd)"
+APP="${EXCALIDRIVE_APP:-$HERE/build/Excalidrive.app}"
+EMPTY='{"type":"excalidraw","version":2,"source":"excalidrive","elements":[],"appState":{"viewBackgroundColor":"#ffffff"},"files":{}}'
+
+rebuild=0
+paths=()
+for arg in "$@"; do
+  case "$arg" in
+    -h|--help) sed -n '2,7p' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --rebuild) rebuild=1 ;;
+    -*) echo "excalidrive: unknown option $arg" >&2; exit 2 ;;
+    *)
+      if [ -d "$arg" ]; then
+        paths+=("$(cd "$arg" && pwd)")
+      else
+        case "$arg" in
+          *.excalidraw) ;;
+          *) echo "excalidrive: expected a folder or a .excalidraw file: $arg" >&2; exit 2 ;;
+        esac
+        dir="$(dirname "$arg")"
+        [ -d "$dir" ] || { echo "excalidrive: no such folder: $dir" >&2; exit 1; }
+        abs="$(cd "$dir" && pwd)/$(basename "$arg")"
+        if [ ! -e "$abs" ]; then
+          printf '%s\n' "$EMPTY" > "$abs"
+          echo "Created $abs"
+        fi
+        paths+=("$abs")
+      fi
+      ;;
+  esac
+done
+
+if [ "$rebuild" = 1 ] || [ ! -d "$APP" ]; then
+  "$HERE/scripts/build.sh"
+fi
+
+exec open -a "$APP" ${paths[@]+"${paths[@]}"}
