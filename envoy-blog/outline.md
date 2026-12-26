@@ -3,6 +3,12 @@
 Spine: the life of a connection, from process start to bytes leaving the proxy.
 Each post is one node in the mind-map; post 1 is also the index.
 
+## Post 0 (base post): Setting up Envoy source navigation
+Pin a release tag, use a git worktree so the reading copy never moves, generate a compilation
+database (`compile_commands.json`) with Bazel, and wire it to clangd so go-to-definition and
+find-references work across `source/` and `contrib/golang`. Includes the real snags hit along the
+way (see `notes/00-setup-notes.md`). Reference post: later posts assume you can jump around the code.
+
 ## A. Foundations: threads and events
 1. Big picture: process model, repo map, one request's journey
 2. Startup and bootstrap (`server/server.cc`, init manager)
