@@ -1,0 +1,15 @@
+# Python virtualenvs and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Generated TTS audio output
+ml/tts/outputs/
+
+# OS
+.DS_Store
