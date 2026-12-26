@@ -20,10 +20,12 @@ struct Settings {
     static var backupDir: URL { supportDir.appendingPathComponent("backups") }
     static var libraryFile: URL { supportDir.appendingPathComponent("library.excalidrawlib") }
 
-    /// EXCALIDRIVE_ROOT (used by tests) > last chosen folder > Google Drive's "My Drive".
+    /// Startup folder: EXCALIDRIVE_ROOT (tests) > ROOT in ~/.config/excalidrive/config
+    /// > last folder chosen in the app > Google Drive's "My Drive".
     var root: URL? {
         get {
             if let env = Self.env["EXCALIDRIVE_ROOT"] { return URL(fileURLWithPath: env) }
+            if let configured = Config.load().root { return configured }
             if let saved = defaults.string(forKey: "root"), FileManager.default.fileExists(atPath: saved) {
                 return URL(fileURLWithPath: saved)
             }

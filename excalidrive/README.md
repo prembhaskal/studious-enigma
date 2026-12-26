@@ -9,7 +9,7 @@ folder. Drive itself does the syncing, so there's no OAuth and no Drive API.
 ```sh
 make install                      # builds the app, links `excalidrive` into ~/.local/bin
 
-excalidrive                       # last folder, or ~/Library/CloudStorage/GoogleDrive-*/My Drive
+excalidrive                       # configured ROOT (see below), else last folder, else Drive's My Drive
 excalidrive ~/path/to/folder      # browse a folder
 excalidrive arch/flow.excalidraw  # open a diagram (creates an empty one if it doesn't exist)
 excalidrive --rebuild             # rebuild after pulling changes
@@ -22,6 +22,20 @@ excalidrive --rebuild             # rebuild after pulling changes
   In Google Docs, use *Insert › Image › Drive* to add it. You can also drop the PNG back into
   Excalidraw to edit it. Check **PNG on save** to refresh the PNG on every save.
 - The Excalidraw library is stored in `~/Library/Application Support/Excalidrive/`.
+
+## Configure the folder
+
+Put the startup folder in `~/.config/excalidrive/config`, which lives outside the repo
+(see `config.example`):
+
+```sh
+mkdir -p ~/.config/excalidrive
+echo 'ROOT=~/Google Drive/My Drive/excalidraw' > ~/.config/excalidrive/config
+```
+
+Startup order: `ROOT` from the config → the last folder picked with **Change…** →
+the auto-detected `GoogleDrive-*/My Drive`. **Change…** and `excalidrive <folder>` still
+switch folders while the app runs, but the configured `ROOT` applies again on the next launch.
 
 ## How saving avoids corrupting synced files
 

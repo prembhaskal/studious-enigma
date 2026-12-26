@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Launch Excalidrive from the terminal.
-#   excalidrive                      open the app (last folder, or Google Drive's "My Drive")
+#   excalidrive                      open the app (ROOT from ~/.config/excalidrive/config,
+#                                    else last folder, else Google Drive's "My Drive")
 #   excalidrive <folder>             browse that folder
 #   excalidrive <file.excalidraw>    open a diagram (created empty if it doesn't exist yet)
 #   excalidrive --rebuild [...]      rebuild the app first
@@ -15,7 +16,7 @@ rebuild=0
 paths=()
 for arg in "$@"; do
   case "$arg" in
-    -h|--help) sed -n '2,6p' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,7p' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
     --rebuild) rebuild=1 ;;
     -*) echo "excalidrive: unknown option $arg" >&2; exit 2 ;;
     *)
