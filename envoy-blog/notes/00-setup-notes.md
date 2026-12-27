@@ -103,3 +103,69 @@ refactoring-tweak probes (`ExtractFunction`), not code problems.
 - Smoke test once indexing settles: go-to-definition from `ActiveTcpListener::onAccept` into
   `ConnectionBalancer::pickTargetHandler`; find-references on `FilterManager::decodeHeaders`.
 - Check: go-to-definition from `ActiveTcpListener::onAccept` into `ConnectionBalancer::pickTargetHandler`, and find-references on `FilterManager::decodeHeaders`.
+
+## 7. Keeping it working: what we found on this machine (checked 2026-12-27)
+Question: can the database go stale weeks later, and what do I redo? Findings below are specific to
+this laptop (macOS, Apple Silicon, Xcode 16.2, Bazel 8.8.1) and these paths.
+
+### What the database points at
+- Worktree: `~/code/github.com/envoyproxy/envoy-v1.40.2` (the only worktree the blog reads).
+- `compile_commands.json` there: 1587 entries, 23 MB, entries have `file`, `directory`, `command`
+  (one string, ~15 KB for `active_tcp_listener.cc`, 162 `-I`/`-isystem`/`-iquote` paths).
+- Every entry has the same `directory`:
+  `/private/var/tmp/_bazel_pbhaskal/b6121da8dd108ff67a77c443b72a080d/execroot/_main`
+  and the include paths (`external/abseil-cpp+`, ..., `bazel-out/.../*.pb.h`) and even the compiler
+  (`bazel-out/darwin_arm64-opt-exec-ST-d57f47055a04/bin/external/apple_support+/crosstool/wrapped_clang`)
+  are relative to it. The command also keeps unresolved `__BAZEL_XCODE_SDKROOT__`,
+  `__BAZEL_XCODE_DEVELOPER_DIR__` and `__BAZEL_EXECUTION_ROOT__` placeholders; clangd copes today.
+- Bazel output base is `/private/var/tmp/_bazel_pbhaskal/b6121da8...` (7.5 GB), plus `cache` (1.3 GB) and
+  `install` (183 MB) beside it. The `bazel-*` symlinks in the worktree point into it.
+
+### clangd check run (works)
+`clangd --check=source/common/listener_manager/active_tcp_listener.cc --compile-commands-dir=.`
+from the worktree: Apple clangd 16.0.0 (`/usr/bin/clangd` forwards to
+`/Applications/Xcode_16.2.app/.../XcodeDefault.xctoolchain/usr/bin/clangd`), loaded the database,
+built an ~82 MB preamble in 2.72 s, ~4.4 s total, "All checks completed, 2 errors" (the two
+`ExtractFunction` tweak probes, not code problems).
+
+### Will a reboot or macOS cleanup delete it?
+- Checked: `/usr/libexec/tmp_cleaner` (launchd job `com.apple.tmp_cleaner`, daily at midnight) only
+  cleans `/tmp` with a 3-day rule. It does not touch `/private/var/tmp`.
+- Evidence: `/private/var/tmp` still holds `sh-thd-*` files last modified 2026-11-23, 34 days old.
+- Not tested: a real reboot. Last boot was 2026-12-25 20:06, the Bazel output base was created
+  2026-12-26, so it has not been through one yet. macOS upgrades and "free up disk space" tools
+  are also untested.
+- Escape hatch if it ever bites: `startup --output_user_root=$HOME/.cache/bazel` in `user.bazelrc`
+  (changes the output base, so regenerate once).
+
+### Staleness evidence already on disk
+- `~/code/github.com/envoyproxy/envoy/compile_commands.json` (main checkout, dated 2025-04-13,
+  2967 entries) points at `/build/bazel_root/base-envoy-compdb/execroot/envoy`, a devcontainer path.
+  The directory does not exist here and all 65 include dirs in its first entry are missing. That is
+  the "database from a devcontainer" failure, and it is the likely shape of the breakage seen before.
+
+### What survives a regeneration (checked present)
+| Piece | Location | Survives? |
+|---|---|---|
+| Proxy-trusting truststore | `~/.config/envoy-bazel/cacerts` | yes, outside repo and Bazel cache |
+| Truststore flags | `~/code/github.com/envoyproxy/envoy-v1.40.2/user.bazelrc` (git-ignored) | yes, unless the worktree is recreated |
+| `--features=-layering_check` | part of the command line, not state | yes |
+| Bazel version | `.bazelversion` = 8.8.1 (bazelisk) | yes |
+| clangd and VS Code settings | `~/code/github.com/envoyproxy/envoy-v1.40.2.code-workspace` | yes |
+
+### Refresh recipe (what to run when navigation breaks)
+1. Is it stale? From the worktree, the database's `directory` must exist:
+   `ls /private/var/tmp/_bazel_pbhaskal/b6121da8dd108ff67a77c443b72a080d/execroot/_main`
+   (the hash changes if the worktree moves or after `--expunge`; read it from the database).
+2. Regenerate:
+```
+cd ~/code/github.com/envoyproxy/envoy-v1.40.2
+BAZEL_BUILD_OPTION_LIST="--config=macos --keep_going --features=-layering_check" \
+  python3 tools/gen_compilation_database.py //source/... //contrib/golang/...
+```
+3. Verify: the `clangd --check` command above.
+4. VS Code: command palette, "clangd: Restart language server".
+- New worktree: copy `user.bazelrc` over first, or the TLS error returns.
+- Zscaler rotates its root: re-import it into `~/.config/envoy-bazel/cacerts` with the keytool from
+  Bazel's bundled JDK (step 4 above).
+- Open item: a `refresh-compdb.sh` wrapping steps 1-3 is not written yet.

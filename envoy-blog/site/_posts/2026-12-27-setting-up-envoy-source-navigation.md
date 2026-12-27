@@ -148,8 +148,40 @@ Bazel may warn that the flag appears twice. That is harmless. Keep the truststor
 
 ### Other things that bit us
 - **No database after a long run.** That is the `module_name` error above, so add `--features=-layering_check`.
-- **A stale database.** After changing protos or `BUILD` files, rerun the script. After `bazel clean`, `.pb.h` files disappear and clangd reports missing includes until you regenerate.
+- **A stale database.** After changing protos or `BUILD` files, rerun the script. After `bazel clean`, `.pb.h` files disappear and clangd reports missing includes until you regenerate. See "When navigation stops working" below.
 - **A database from a devcontainer.** Its `/build/...` paths do not exist on the host, so clangd finds no include paths. Generate it where you read the code.
+
+## When navigation stops working
+It can, weeks after everything worked. The cause is almost always the same, and the fix is cheap if you know it.
+
+### Why it happens
+The database does not contain the code's dependencies, only pointers to them. Every entry has a `directory` field, which is Bazel's execution root, and the include paths, the generated `.pb.h` headers and the external dependencies are all relative to it. The database is only valid while that Bazel output tree still matches what it was when you generated the database.
+
+Typical ways that stops being true:
+
+- **`bazel clean`:** the generated headers disappear. `bazel clean --expunge` or deleting Bazel's output directory removes the whole tree.
+- **Moving or renaming the checkout:** Bazel keys its output directory on the workspace path, so you get a new one and the old database points at the old one.
+- **Switching tags or pulling:** new files are not in the database, and dependency and generated-header paths can change.
+- **Upgrading Bazel, Xcode or the toolchain:** the paths in the database no longer match what Bazel would produce today.
+- **Using a database from somewhere else:** one generated in a devcontainer or on another machine points at paths that do not exist here.
+
+A reboot alone should not do it. Bazel's default output location is a per-user directory, and the usual OS temp cleaners do not target it. If you want to be sure, you can move it somewhere you control with `--output_user_root` in `user.bazelrc`, at the cost of regenerating once.
+
+### How to tell
+The symptoms are red squiggles on `#include` lines, go-to-definition that does nothing, and missing `.pb.h` files. Two checks confirm it:
+
+1. Take the `directory` value from any entry in `compile_commands.json` and see whether that directory still exists. If it does not, the database is stale.
+2. Run the `clangd --check` command from step 2. Missing includes in its output mean the same thing.
+
+### How to fix it
+Rerun the generation command from step 2, then restart the clangd server in VS Code (command palette: "clangd: Restart language server"). That is all the database needs.
+
+What you set up once should still be in place, because none of it lives in the Bazel output tree: the clangd and VS Code settings, and the truststore and `user.bazelrc` from the proxy gotcha. Two cases need a little more:
+
+- **A new checkout or worktree:** copy `user.bazelrc` into it, or the TLS error returns.
+- **A rotated proxy root certificate:** import the new root into the truststore again.
+
+If you regenerate often, put the command, the `user.bazelrc` copy and the `clangd --check` in a small script so you do not have to remember them.
 
 ## What changed recently
 Envoy cuts a new major release every quarter, so file layout and line numbers move. If a step here fails on a newer tag, start with `tools/vscode/README.md` and `tools/gen_compilation_database.py` in that tag, and compare with `v1.40.2`, the tag this post used.
