@@ -40,10 +40,21 @@ func (a *App) dispatch(cmd string, args call) (any, error) {
 	case "state":
 		return a.State(), nil
 	case "chooseRoot":
-		// The browser has no native folder picker, so the UI sends the typed path.
+		// With a path: use it (typed fallback). Without: show the OS folder dialog.
 		p := args.str("path")
 		if strings.TrimSpace(p) == "" {
-			return map[string]any{"root": nil}, nil
+			start := ""
+			if st := a.Store(); st != nil {
+				start = st.Root
+			}
+			picked, err := pickFolder(start)
+			if errors.Is(err, errNoPicker) {
+				return map[string]any{"root": nil, "unsupported": true}, nil
+			}
+			if err != nil || picked == "" {
+				return map[string]any{"root": nil}, err
+			}
+			p = picked
 		}
 		root, err := a.SetRoot(p)
 		if err != nil {

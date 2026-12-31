@@ -60,8 +60,11 @@ export const isNative = () => true;
 
 export const native = {
   state: () => call<NativeState>("state"),
-  // Browsers have no folder picker that exposes a real path, so ask for one.
+  // The server opens the OS folder dialog. If this machine has none (e.g. Linux without
+  // zenity/kdialog), fall back to asking for a typed path.
   chooseRoot: async () => {
+    const r = await call<{ root: string | null; unsupported?: boolean }>("chooseRoot");
+    if (!r.unsupported) return { root: r.root };
     const path = window.prompt("Folder to browse (full path, e.g. ~/Google Drive/My Drive/excalidraw):");
     if (!path || !path.trim()) return { root: null };
     return call<{ root: string | null }>("chooseRoot", { path });

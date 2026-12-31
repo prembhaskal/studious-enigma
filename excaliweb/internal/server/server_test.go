@@ -131,3 +131,16 @@ func TestSaveRoundTripAndConflict(t *testing.T) {
 		t.Fatal("path escape must be an error")
 	}
 }
+
+func TestChooseRootWithTypedPath(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	dir := t.TempDir()
+	r := e.call(map[string]any{"cmd": "chooseRoot", "path": dir})["result"].(map[string]any)
+	if r["root"] == nil {
+		t.Fatalf("got %v", r)
+	}
+	if msg := e.call(map[string]any{"cmd": "chooseRoot", "path": filepath.Join(dir, "nope")})["error"]; msg == nil {
+		t.Fatal("missing folder must be an error")
+	}
+}

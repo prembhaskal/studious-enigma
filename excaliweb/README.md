@@ -54,7 +54,7 @@ fsync, rename over the target; read back and compare.
 
 - **Browser tab, not a window:** no native menu bar. Shortcuts are Ctrl+S / Ctrl+Shift+S / Ctrl+O /
   Ctrl+B (⌘ on macOS). Ctrl/⌘+N is reserved by browsers, so use the **New** button.
-- **Change folder:** asks you to type a path (browsers can't give a server a real folder path).
+- **Change folder:** opens the OS folder dialog (osascript on macOS, PowerShell on Windows, zenity or kdialog on Linux). Without one of those it asks for a typed path.
 - **No NSFileCoordinator:** the temp file is written in the target's folder (hidden, `.excaliweb-*.tmp`)
   and renamed, so Drive may briefly see it.
 - **Security:** the API only answers on loopback, checks the Host header, and needs a per-run secret
