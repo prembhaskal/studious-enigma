@@ -30,7 +30,8 @@ const emptyScene = `{"type":"excalidraw","version":2,"source":"excaliweb","eleme
 
 func main() {
 	port := flag.Int("port", 0, "port to listen on (0 = pick a free one)")
-	noOpen := flag.Bool("no-open", false, "don't open the browser; just print the URL")
+	noOpen := flag.Bool("no-open", false, "don't open a window; just print the URL")
+	noApp := flag.Bool("no-app", false, "use the default browser (a tab) instead of a Chrome/Edge app window")
 	webDir := flag.String("web", "", "serve the UI from this directory instead of the embedded copy (development)")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: excaliweb [flags] [folder | file.excalidraw ...]")
@@ -38,13 +39,13 @@ func main() {
 	}
 	flag.Parse()
 
-	if err := run(*port, *noOpen, *webDir, flag.Args()); err != nil {
+	if err := run(*port, *noOpen, *noApp, *webDir, flag.Args()); err != nil {
 		fmt.Fprintln(os.Stderr, "excaliweb:", err)
 		os.Exit(1)
 	}
 }
 
-func run(port int, noOpen bool, webDir string, paths []string) error {
+func run(port int, noOpen, noApp bool, webDir string, paths []string) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
@@ -77,9 +78,18 @@ func run(port int, noOpen bool, webDir string, paths []string) error {
 
 	fmt.Println("Excaliweb is running. Press Ctrl+C to quit.")
 	fmt.Println(url)
+	var windowClosed <-chan struct{} // nil blocks forever: only Ctrl+C quits
 	if !noOpen {
-		if err := openBrowser(url); err != nil {
-			fmt.Fprintln(os.Stderr, "couldn't open a browser; open the URL above yourself:", err)
+		if !noApp {
+			windowClosed = openAppWindow(url, support)
+			if windowClosed != nil {
+				fmt.Println("(Opened in an app window; closing it quits Excaliweb. Use -no-app for a normal browser tab.)")
+			}
+		}
+		if windowClosed == nil { // -no-app, or no Chromium-family browser found
+			if err := openBrowser(url); err != nil {
+				fmt.Fprintln(os.Stderr, "couldn't open a browser; open the URL above yourself:", err)
+			}
 		}
 	}
 
@@ -91,13 +101,19 @@ func run(port int, noOpen bool, webDir string, paths []string) error {
 	case err := <-errc:
 		return err
 	case <-ctx.Done():
-		shutdown, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		defer cancel()
-		if err := httpSrv.Shutdown(shutdown); err != nil && !errors.Is(err, context.Canceled) {
-			return err
-		}
-		return nil
+		return stopServer(httpSrv)
+	case <-windowClosed:
+		return stopServer(httpSrv)
 	}
+}
+
+func stopServer(httpSrv *http.Server) error {
+	shutdown, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if err := httpSrv.Shutdown(shutdown); err != nil && !errors.Is(err, context.Canceled) {
+		return err
+	}
+	return nil
 }
 
 // checkPath validates a command-line argument, creating an empty diagram if it names a

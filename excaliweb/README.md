@@ -21,12 +21,16 @@ excaliweb                          # configured ROOT, else last folder, else Goo
 excaliweb ~/path/to/folder         # browse a folder
 excaliweb arch/flow.excalidraw     # open a diagram (created empty if it doesn't exist)
 excaliweb -no-open                 # just print the URL
+excaliweb -no-app                  # use a normal browser tab instead of an app window
 ```
 
 `make cross` builds binaries for macOS (arm64/amd64), Linux (amd64/arm64) and Windows (amd64).
 They are pure Go (no CGO), so they cross-compile from any machine.
 
-The server runs until you press Ctrl+C. Closing the tab asks to save if you have unsaved edits.
+If Chrome, Edge, Chromium or Brave is installed, Excaliweb opens in a chromeless **app window**
+(`--app`, with its own browser profile in the support dir) and quits when you close that window.
+Otherwise, or with `-no-app`, it opens your default browser and runs until Ctrl+C.
+Either way, closing with unsaved edits asks to save first.
 
 ## Configure the folder
 
