@@ -1,0 +1,69 @@
+# Excaliweb
+
+A cross-platform (macOS, Linux, Windows) Go port of [Excalidrive](../excalidrive). It wraps
+[Excalidraw](https://github.com/excalidraw/excalidraw) to browse, open and save `.excalidraw`
+files in a local folder, typically **Google Drive for desktop**. Drive does the syncing, so
+there's no OAuth and no Drive API.
+
+Instead of a native WKWebView window, `excaliweb` is a single Go binary that serves the UI and a
+small JSON API on `127.0.0.1` and opens your browser. All file access happens in Go; the web UI
+never touches the disk directly.
+
+## Build and run
+
+Needs Go 1.23+ and Node (Node is only needed to build the UI).
+
+```sh
+make build                         # builds the UI, embeds it, writes bin/excaliweb
+make install                       # also copies it to ~/.local/bin
+
+excaliweb                          # configured ROOT, else last folder, else Google Drive's My Drive
+excaliweb ~/path/to/folder         # browse a folder
+excaliweb arch/flow.excalidraw     # open a diagram (created empty if it doesn't exist)
+excaliweb -no-open                 # just print the URL
+```
+
+`make cross` builds binaries for macOS (arm64/amd64), Linux (amd64/arm64) and Windows (amd64).
+They are pure Go (no CGO), so they cross-compile from any machine.
+
+The server runs until you press Ctrl+C. Closing the tab asks to save if you have unsaved edits.
+
+## Configure the folder
+
+`~/.config/excaliweb/config` (`%USERPROFILE%\.config\excaliweb\config` on Windows), see `config.example`:
+
+```
+ROOT=~/Google Drive/My Drive/excalidraw
+```
+
+Startup order: `ROOT` from the config, then the last folder picked with **Change…**, then an
+auto-detected Google Drive folder (macOS `~/Library/CloudStorage/GoogleDrive-*/My Drive`,
+Windows `<letter>:\My Drive`, or `~/Google Drive/My Drive`).
+
+Settings, the Excalidraw library and backups live in the OS config dir
+(`~/Library/Application Support/excaliweb`, `~/.config/excaliweb`, `%AppData%\excaliweb`).
+
+## Saving is safe for synced files
+
+Same rules as the Swift app (`internal/store`): refuse non-scenes; conflict check by sha256
+against the version you opened; confirmation before emptying a diagram or dropping image data;
+backup of the previous version (last 20, outside the synced folder); write to a temp file,
+fsync, rename over the target; read back and compare.
+
+## Differences from the macOS app
+
+- **Browser tab, not a window:** no native menu bar. Shortcuts are Ctrl+S / Ctrl+Shift+S / Ctrl+O /
+  Ctrl+B (⌘ on macOS). Ctrl/⌘+N is reserved by browsers, so use the **New** button.
+- **Change folder:** asks you to type a path (browsers can't give a server a real folder path).
+- **No NSFileCoordinator:** the temp file is written in the target's folder (hidden, `.excaliweb-*.tmp`)
+  and renamed, so Drive may briefly see it.
+- **Security:** the API only answers on loopback, checks the Host header, and needs a per-run secret
+  cookie obtained from the launch URL, so other websites can't drive it.
+- Not ported: the WKWebView self-test (`e2e/`).
+
+## Develop
+
+```sh
+make test                                  # web (vitest) + Go
+EXCALIWEB_ROOT=/tmp/diagrams go run . -web web/dist   # serve the UI from disk
+```

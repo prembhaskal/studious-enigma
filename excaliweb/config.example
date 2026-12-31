@@ -1,0 +1,5 @@
+# Copy to ~/.config/excaliweb/config (kept out of the repo).
+#
+# Folder Excaliweb opens on startup. ~ is expanded; quotes are optional.
+# Without this, it uses the last folder you picked, else the Google Drive folder it can find.
+ROOT=~/Google Drive/My Drive/excalidraw
